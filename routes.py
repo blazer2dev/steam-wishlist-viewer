@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from itertools import chain
 import os
 from queue import Queue
@@ -16,6 +17,11 @@ bp.add_app_template_filter(format_usd, "usd")
 fetch_service = FetchService()
 cheapshark = CheapShark()
 lookups = ThreadPoolExecutor(max_workers=4)
+
+
+@bp.context_processor
+def footer_context():
+    return {"current_year": date.today().year}
 
 
 def parse_profile(value):
