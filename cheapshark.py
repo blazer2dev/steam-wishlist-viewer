@@ -1,5 +1,7 @@
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from itertools import chain
 import re
 from threading import Lock
 from time import monotonic
@@ -38,6 +40,7 @@ class CheapShark:
         self.stores_expire = 0
         self.offers = OrderedDict()
         self.retry_at = 0
+        self.pages = ThreadPoolExecutor(max_workers=3)
 
     def request(self, endpoint, params=None):
         with self.lock:
@@ -77,16 +80,24 @@ class CheapShark:
                 self.stores_expire = monotonic() + STORE_TTL
         return stores
 
-    def fetch_batch(self, app_ids, stores):
+    def fetch_batch(self, app_ids):
         requested = {str(app_id): app_id for app_id in app_ids}
-        params = {"steamAppID": ",".join(requested), "pageSize": 60, "pageNumber": 0, "sortBy": "Price"}
+        params = {"steamAppID": ",".join(requested), "pageSize": 60, "sortBy": "Price"}
+
+        def fetch_page(number):
+            return self.request("deals", dict(params, pageNumber=number))
+
+        directory = self.pages.submit(self.get_stores)
+        first = fetch_page(0)
+        stores = directory.result()
+        if first is None or not stores:
+            return None
+        pages = self.pages.map(fetch_page, range(1, first[1] + 1))
         best = {}
-        while True:
-            result = self.request("deals", params.copy())
+        for result in chain([first], pages):
             if result is None:
                 return None
-            rows, last_page = result
-            for row in rows:
+            for row in result[0]:
                 if not isinstance(row, dict):
                     continue
                 app_id = requested.get(str(row.get("steamAppID")))
@@ -98,9 +109,7 @@ class CheapShark:
                 current = best.get(app_id)
                 if current is None or offer.rank < current.rank:
                     best[app_id] = offer
-            if params["pageNumber"] >= last_page:
-                return best
-            params["pageNumber"] += 1
+        return best
 
     def get_offers(self, app_ids):
         found = {}
@@ -116,15 +125,9 @@ class CheapShark:
                 else:
                     missing.append(app_id)
 
-        if not missing:
-            return found
-        stores = self.get_stores()
-        if not stores:
-            return found
-
         for start in range(0, len(missing), BATCH_SIZE):
             batch = missing[start:start + BATCH_SIZE]
-            offers = self.fetch_batch(batch, stores)
+            offers = self.fetch_batch(batch)
             if offers is None:
                 break
             found.update(offers)

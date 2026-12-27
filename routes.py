@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import os
 import re
 
@@ -10,6 +11,7 @@ from dotenv import load_dotenv
 bp = Blueprint('routes', __name__)
 fetch_service = FetchService()
 cheapshark = CheapShark()
+lookups = ThreadPoolExecutor(max_workers=4)
 
 
 def parse_profile(value):
@@ -49,6 +51,8 @@ def submit():
         app_ids = fetch_service.get_wishlist_app_ids(profile_id)
         if not app_ids:
             raise WishlistError("This wishlist is empty.")
+        offers = lookups.submit(cheapshark.get_offers, app_ids)
+        profile = lookups.submit(fetch_service.fetch_steam_profile, profile_id, steam_api)
         game_datas = fetch_service.fetch_all_game_data(app_ids)
         if not game_datas:
             raise WishlistError("Steam game details are unavailable. Please try again.")
@@ -56,6 +60,4 @@ def submit():
         flash(str(error), "Error")
         return render_template('index.html')
 
-    profile = fetch_service.fetch_steam_profile(profile_id, steam_api)
-    offers = cheapshark.get_offers(game.app_id for game in game_datas)
-    return render_template('index.html', game_datas=game_datas, profile=profile, offers=offers)
+    return render_template('index.html', game_datas=game_datas, profile=profile.result(), offers=offers.result())
