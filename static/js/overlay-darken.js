@@ -3,6 +3,16 @@ function enableOverlay() {
     overlay.style.display = "block";
 }
 
+function applyDeals(batch) {
+    for (const offer of batch.content.querySelectorAll("a")) {
+        const card = document.getElementById("game-" + offer.dataset.id);
+        card.href = offer.href;
+        card.title = offer.title;
+        card.querySelector(".deal_prices").replaceWith(offer.querySelector(".deal_prices"));
+    }
+    batch.remove();
+}
+
 window.addEventListener("pageshow", () => {
     document.querySelector(".overlay").style.display = "none";
 });

@@ -7,6 +7,7 @@ from time import time
 
 import requests
 from colorama import init
+from connections import get
 from game_data import GameData
 from Profile import Profile
 from error_handling import WishlistError
@@ -28,6 +29,7 @@ class FetchService:
         init(autoreset=True)
         self.cache = OrderedDict()
         self.cache_lock = Lock()
+        self.store_workers = ThreadPoolExecutor(max_workers=6)
 
     def cached(self, key):
         with self.cache_lock:
@@ -89,6 +91,9 @@ class FetchService:
         return app_ids
 
     def fetch_all_game_data(self, app_ids):
+        return list(self.iter_games(app_ids))
+
+    def iter_games(self, app_ids):
         games = {}
         missing = []
         for app_id in dict.fromkeys(app_ids):
@@ -99,11 +104,13 @@ class FetchService:
                 missing.append(app_id)
 
         batches = [missing[i:i + BATCH_SIZE] for i in range(0, len(missing), BATCH_SIZE)]
-        if batches:
-            with ThreadPoolExecutor(max_workers=4) as executor:
-                for batch in executor.map(self.fetch_store_batch, batches):
-                    games.update(batch)
-        return [games[app_id] for app_id in app_ids if app_id in games]
+        # Wait only when the next card needs a new batch.
+        futures = {batch[0]: self.store_workers.submit(self.fetch_store_batch, batch) for batch in batches}
+        for app_id in app_ids:
+            if app_id in futures:
+                games.update(futures[app_id].result())
+            if app_id in games:
+                yield games[app_id]
 
     def fetch_store_batch(self, app_ids):
         query = {
@@ -188,7 +195,7 @@ class FetchService:
 
     def fetch_json(self, url, params=None, timeout=10):
         try:
-            url_data = requests.get(url, params=params, timeout=timeout)
+            url_data = get(url, params=params, timeout=timeout)
             url_data.raise_for_status()
             data = url_data.json()
         except requests.Timeout:

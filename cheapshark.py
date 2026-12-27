@@ -1,7 +1,6 @@
 from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from decimal import Decimal
-from itertools import chain
 import re
 from threading import Lock
 from time import monotonic
@@ -10,6 +9,7 @@ from urllib.parse import quote, unquote
 import requests
 
 from cheapshark_offer import Offer
+from connections import get
 
 
 API = "https://www.cheapshark.com/api/1.0"
@@ -40,14 +40,14 @@ class CheapShark:
         self.stores_expire = 0
         self.offers = OrderedDict()
         self.retry_at = 0
-        self.pages = ThreadPoolExecutor(max_workers=3)
+        self.pages = ThreadPoolExecutor(max_workers=5)
 
     def request(self, endpoint, params=None):
         with self.lock:
             if monotonic() < self.retry_at:
                 return None
         try:
-            response = requests.get(f"{API}/{endpoint}", params=params, headers=HEADERS, timeout=(3, 8))
+            response = get(f"{API}/{endpoint}", params=params, headers=HEADERS, timeout=(3, 4))
             if response.status_code == 429:
                 delay = response.headers.get("Retry-After", "60")
                 with self.lock:
@@ -80,38 +80,36 @@ class CheapShark:
                 self.stores_expire = monotonic() + STORE_TTL
         return stores
 
+    def fetch_page(self, app_ids, number):
+        params = {"steamAppID": ",".join(map(str, app_ids)), "pageSize": 60,
+                  "pageNumber": number, "sortBy": "Price"}
+        return self.request("deals", params)
+
     def fetch_batch(self, app_ids):
-        requested = {str(app_id): app_id for app_id in app_ids}
-        params = {"steamAppID": ",".join(requested), "pageSize": 60, "sortBy": "Price"}
-
-        def fetch_page(number):
-            return self.request("deals", dict(params, pageNumber=number))
-
-        directory = self.pages.submit(self.get_stores)
-        first = fetch_page(0)
-        stores = directory.result()
-        if first is None or not stores:
+        first = self.fetch_page(app_ids, 0)
+        if first is None:
             return None
-        pages = self.pages.map(fetch_page, range(1, first[1] + 1))
+        pages = [self.pages.submit(self.fetch_page, app_ids, number) for number in range(1, first[1] + 1)]
+        return first[0], pages
+
+    def lowest_offers(self, app_ids, rows, stores):
+        requested = {str(app_id): app_id for app_id in app_ids}
         best = {}
-        for result in chain([first], pages):
-            if result is None:
-                return None
-            for row in result[0]:
-                if not isinstance(row, dict):
-                    continue
-                app_id = requested.get(str(row.get("steamAppID")))
-                if app_id is None:
-                    continue
-                offer = parse_offer(row, stores)
-                if offer is None:
-                    continue
-                current = best.get(app_id)
-                if current is None or offer.rank < current.rank:
-                    best[app_id] = offer
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            app_id = requested.get(str(row.get("steamAppID")))
+            if app_id is None:
+                continue
+            offer = parse_offer(row, stores)
+            if offer is None:
+                continue
+            current = best.get(app_id)
+            if current is None or offer.rank < current.rank:
+                best[app_id] = offer
         return best
 
-    def get_offers(self, app_ids):
+    def get_offers(self, app_ids, on_batch=None):
         found = {}
         missing = []
         with self.lock:
@@ -125,13 +123,35 @@ class CheapShark:
                 else:
                     missing.append(app_id)
 
-        for start in range(0, len(missing), BATCH_SIZE):
-            batch = missing[start:start + BATCH_SIZE]
-            offers = self.fetch_batch(batch)
-            if offers is None:
-                break
-            found.update(offers)
-            self.cache_batch(batch, offers)
+        if found and on_batch:
+            on_batch(found.copy())
+        if not missing:
+            return found
+
+        # Only the caller waits for futures. Page workers never wait on each other.
+        batches = [missing[i:i + BATCH_SIZE] for i in range(0, len(missing), BATCH_SIZE)]
+        directory = self.pages.submit(self.get_stores)
+        pending = {self.pages.submit(self.fetch_batch, batch): batch for batch in batches}
+        stores = directory.result()
+        if not stores:
+            return found
+        for future in as_completed(pending):
+            batch = pending[future]
+            result = future.result()
+            if result is None:
+                continue
+            rows, pages = result
+            for page in pages:
+                data = page.result()
+                if data is None:
+                    break
+                rows.extend(data[0])
+            else:
+                offers = self.lowest_offers(batch, rows, stores)
+                found.update(offers)
+                self.cache_batch(batch, offers)
+                if on_batch:
+                    on_batch(offers)
         return found
 
     def cache_batch(self, app_ids, offers):
