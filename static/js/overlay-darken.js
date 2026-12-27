@@ -4,11 +4,9 @@ function enableOverlay() {
 }
 
 function applyDeals(batch) {
-    for (const offer of batch.content.querySelectorAll("a")) {
-        const card = document.getElementById("game-" + offer.dataset.id);
-        card.href = offer.href;
-        card.title = offer.title;
-        card.querySelector(".deal_prices").replaceWith(offer.querySelector(".deal_prices"));
+    for (const update of batch.content.querySelectorAll("[data-id]")) {
+        const card = document.getElementById("game-" + update.dataset.id);
+        card.querySelector(".deal_details").replaceWith(update.firstElementChild);
     }
     batch.remove();
 }

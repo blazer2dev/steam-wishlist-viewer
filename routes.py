@@ -43,15 +43,12 @@ def index():
 
 
 def savings_for(games, offers):
-    savings = {}
+    labels = {}
     for game in games:
         cents = game.savings_cents(offers.get(game.app_id))
-        if cents is not None:
-            savings[game.app_id] = cents
-
-    total = format_usd(sum(savings.values())) if savings else None
-    labels = {app_id: format_usd(cents) for app_id, cents in savings.items() if cents > 0}
-    return labels, total
+        if cents is not None and cents > 0:
+            labels[game.app_id] = format_usd(cents)
+    return labels
 
 
 def stream_results(app_ids, profile):
@@ -73,15 +70,12 @@ def stream_results(app_ids, profile):
     def deals():
         for batch in iter(updates.get, None):
             changed = [by_id[app_id] for app_id in batch if app_id in by_id]
-            labels, _ = savings_for(changed, batch)
+            labels = savings_for(changed, batch)
             yield changed, batch, labels
-
-    def total():
-        return savings_for(by_id.values(), offers.result())[1]
 
     return stream_template('index.html', game_datas=cards(), offers={}, savings={},
                            profile=profile.result() if profile.done() else None,
-                           pending_profile=profile, updates=deals(), final_total=total)
+                           pending_profile=profile, updates=deals())
 
 
 @bp.route('/submit', methods=['GET'])
@@ -109,6 +103,6 @@ def submit():
         return render_template('index.html')
 
     offers = offers.result()
-    card_savings, total = savings_for(game_datas, offers)
+    card_savings = savings_for(game_datas, offers)
     return render_template('index.html', game_datas=game_datas, profile=profile.result(),
-                           offers=offers, savings=card_savings, total_savings=total)
+                           offers=offers, savings=card_savings)

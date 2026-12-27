@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8" />
@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Handlee&family=Outfit:wght@100..900&family=Roboto:ital,wght@0,100..900;1,100..900&family=Rubik:ital,wght@0,300..900;1,300..900&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap"
         rel="stylesheet">
     <script src="{{ url_for('static', filename='js/overlay-darken.js')}}"></script>
 </head>
@@ -21,7 +21,7 @@
     <div class="profile">
         <a href="{{ profile.url }}" target="_blank">
             {% if profile.img_url %}
-            <img src="{{profile.img_url}}">
+            <img src="{{profile.img_url}}" alt="">
             {% endif %}
             <span>{{profile.name}}</span>
         </a>
@@ -29,15 +29,25 @@
     {% endif %}
 {% endmacro %}
 
-{% macro prices(data, offer, savings) %}
-    <div class="deal_prices">
-        <span class="official_price">{% if data.steam_cents is not none %}Steam | {% endif %}{{ data.official_price }}</span>
-        {% if offer and (offer.store_id != "1" or offer.cents != data.steam_cents) %}
-        <span class="keyshop_price">{{ offer.store_name }} | {{ offer.price }}</span>
-        {% endif %}
+{% macro deal_details(data, offer, savings) %}
+    {% set has_deal = offer and (offer.store_id != "1" or offer.cents != data.steam_cents) %}
+    <div class="deal_details">
+        <div class="deal_prices">
+            <span class="official_price">{% if data.steam_cents is not none %}Steam | {% endif %}{{ data.official_price }}</span>
+            {% if has_deal %}
+            <span class="keyshop_price">{{ offer.store_name }} | {{ offer.price }}</span>
+            {% endif %}
+        </div>
         {% if savings %}
         <span class="savings">Save {{ savings }}</span>
         {% endif %}
+        <div class="deal_actions">
+            <a href="{{ data.url }}" target="_blank" rel="noopener">Steam</a>
+            {% if has_deal %}
+            <a href="{{ offer.url }}" target="_blank" rel="noopener"
+                title="{{ offer.store_name }} · {{ offer.price }} via CheapShark">CheapShark</a>
+            {% endif %}
+        </div>
     </div>
 {% endmacro %}
 
@@ -56,9 +66,12 @@
                 <a href="/">
                     <h1>steam-wishlist-viewer</h1>
                 </a>
-                <p>Fetch games with an id</p>
-                <input type="text" placeholder="steam_id" name="id"></input>
-                <button type="submit">Submit</button>
+                <label for="steam_id">Enter a Steam ID, profile name or profile URL</label>
+                <div class="wishlist_controls">
+                    <input id="steam_id" type="text" name="id" placeholder="Steam ID, name or profile URL"
+                        value="{{ request.args.get('id', '') }}" spellcheck="false" autocapitalize="none" required>
+                    <button type="submit">View wishlist</button>
+                </div>
 
                 {% if get_flashed_messages() %}
                 <div class="error_container">
@@ -71,29 +84,21 @@
         </form>
 
         <div class="bar">
-            {% if game_datas %}
-            <p class="savings_total" aria-live="polite">
-                {% if updates %}Checking prices…{% elif total_savings %}Total savings {{ total_savings }}{% else %}Savings unavailable{% endif %}
-            </p>
             {% if updates %}
             <noscript><a href="{{ url_for('routes.submit', id=request.args.get('id'), full=1) }}">Show all prices</a></noscript>
             {% endif %}
-            {% endif %}
             {% for data in game_datas %}
             {% set offer = offers.get(data.app_id) %}
-            <a id="game-{{ data.app_id }}" href="{{ offer.url if offer else data.url }}" target="_blank"
-                {% if offer %}title="{{ offer.store_name }} · {{ offer.price }} via CheapShark"{% endif %}>
-                <div class="deal_container">
-                    <div class="deal_banner">
-                        <img src="{{data.img_url}}" alt="" loading="{{ 'eager' if loop.index <= 9 else 'lazy' }}"
-                            data-fallback="https://cdn.cloudflare.steamstatic.com/steam/apps/{{data.app_id}}/header.jpg"
-                            onerror="retryArtwork(this)">
-                        {{ prices(data, offer, savings.get(data.app_id)) }}
-                        <div class="deal_gradient"></div>
-                    </div>
-                    <span class="deal_game_name">{{data.game_name}}</span>
-                </div>
-            </a>
+            <article id="game-{{ data.app_id }}" class="deal_container">
+                <a class="deal_banner" href="{{ data.url }}" target="_blank" rel="noopener"
+                    aria-labelledby="title-{{ data.app_id }}">
+                    <img src="{{data.img_url}}" alt="" loading="{{ 'eager' if loop.index <= 9 else 'lazy' }}"
+                        data-fallback="https://cdn.cloudflare.steamstatic.com/steam/apps/{{data.app_id}}/header.jpg"
+                        onerror="retryArtwork(this)">
+                </a>
+                {{ deal_details(data, offer, savings.get(data.app_id)) }}
+                <span id="title-{{ data.app_id }}" class="deal_game_name">{{data.game_name}}</span>
+            </article>
             {% endfor %}
         </div>
 
@@ -103,15 +108,13 @@
             <template>
                 {% for game in games %}
                 {% set offer = batch[game.app_id] %}
-                <a data-id="{{ game.app_id }}" href="{{ offer.url }}" title="{{ offer.store_name }} · {{ offer.price }} via CheapShark">
-                    {{ prices(game, offer, labels.get(game.app_id)) }}
-                </a>
+                <div data-id="{{ game.app_id }}">
+                    {{ deal_details(game, offer, labels.get(game.app_id)) }}
+                </div>
                 {% endfor %}
             </template>
             <script>applyDeals(document.currentScript.previousElementSibling)</script>
             {% endfor %}
-            {% set total = final_total() %}
-            <script>document.querySelector(".savings_total").textContent = {{ ("Total savings " ~ total if total else "Savings unavailable") | tojson }}</script>
             {% if not profile %}
                 {{ profile_block(pending_profile.result()) }}
             {% endif %}
