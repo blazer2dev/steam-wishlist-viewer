@@ -88,7 +88,7 @@ def stream_results(app_ids, profile):
 def submit():
 
     load_dotenv()
-    steam_api = os.getenv("STEAM_API") or os.getenv("STEAM_KEY")
+    steam_api = os.getenv("STEAM_API")
     try:
         # grab profile_id from GET
         profile_id, is_vanity = parse_profile(request.args.get("id", ""))
