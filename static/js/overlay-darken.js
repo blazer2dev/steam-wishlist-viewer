@@ -1,6 +1,5 @@
 function enableOverlay() {
-    let overlay = document.querySelector(".overlay");
-    overlay.style.display = "block";
+    document.querySelector(".overlay").hidden = false;
 }
 
 function applyDeals(batch) {
@@ -49,7 +48,7 @@ function enableSorting() {
 }
 
 window.addEventListener("pageshow", () => {
-    document.querySelector(".overlay").style.display = "none";
+    document.querySelector(".overlay").hidden = true;
 });
 
 function retryArtwork(image) {

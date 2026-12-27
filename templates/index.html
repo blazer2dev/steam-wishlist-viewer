@@ -52,10 +52,11 @@
 {% endmacro %}
 
 <body>
-    <div class="overlay" style="display: none;">
-        <h2>Requesting<br>
-            <progress aria-label="Fetching Steam wishlist"></progress>
-        </h2>
+    <div class="overlay" hidden>
+        <div class="loading_card" role="status">
+            <p>Loading Steam wishlist</p>
+            <div class="loading_track" aria-hidden="true"></div>
+        </div>
     </div>
 
     <div class="content">
