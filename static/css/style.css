@@ -1,3 +1,7 @@
+:root {
+    --cheapshark-color: #5cecdc;
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -291,7 +295,7 @@ body {
 }
 
 .keyshop_price {
-    color: #5cecdc;
+    color: var(--cheapshark-color);
 }
 
 .savings {
@@ -300,7 +304,7 @@ body {
     left: 12px;
     padding: 6px 12px;
     border-radius: 8px;
-    background: #83f0bd;
+    background: var(--cheapshark-color);
     color: #09291e;
     font-size: 1.05rem;
     box-shadow: 0 2px 8px #0006;
@@ -331,7 +335,7 @@ body {
 }
 
 .deal_actions a + a {
-    color: #5cecdc;
+    color: var(--cheapshark-color);
 }
 
 .wishlist_controls button:hover,
@@ -341,7 +345,7 @@ body {
 }
 
 .deal_actions a + a:hover {
-    background: #5cecdc;
+    background: var(--cheapshark-color);
 }
 
 .profile {
