@@ -1,5 +1,7 @@
 from typing import NamedTuple
 
+from prices import format_usd
+
 
 class Offer(NamedTuple):
     cents: int
@@ -9,7 +11,7 @@ class Offer(NamedTuple):
 
     @property
     def price(self):
-        return f"${self.cents // 100}.{self.cents % 100:02d}"
+        return format_usd(self.cents)
 
     @property
     def rank(self):

@@ -193,22 +193,51 @@ body {
     justify-content: center;
 }
 
+.savings_total {
+    text-align: center;
+    font-size: 1.5em;
+}
+
+.deal_prices {
+    position: absolute;
+    top: 10px;
+    left: 15px;
+    right: 10px;
+    z-index: 2;
+    overflow-wrap: anywhere;
+}
+
+.deal_prices span {
+    display: block;
+    position: static;
+    margin: 0;
+    text-shadow: 0 0 20px #000, 0 0 20px #000, 0 0 20px #000, 0 0 20px #000, 0 0 20px #000, 0 0 20px #000;
+}
+
 .deal_banner .official_price {
     color: rgb(240 211 94);
-    top: 0px;
-    left: 5px;
     font-size: 1.5em;
-    text-shadow: 0px 0px 20px #000, 0px 0px 20px #000, 0px 0px 20px #000, 0px 0px 20px #000, 0px 0px 20px #000, 0px 0px 20px;
 }
 
 .deal_banner .keyshop_price {
     color: #5cecdc;
-    top: 30px;
-    left: 5px;
     font-size: clamp(0.8rem, 1.4vw, 1.25rem);
-    max-width: calc(100% - 25px);
-    overflow-wrap: anywhere;
-    text-shadow: 0px 0px 20px #000, 0px 0px 20px #000, 0px 0px 20px #000, 0px 0px 20px #000, 0px 0px 20px #000, 0px 0px 20px;
+}
+
+@media (max-width: 900px) {
+    .bar {
+        max-width: 94vw;
+        margin: 0 1.8vw;
+    }
+
+    .deal_prices {
+        left: 5px;
+        right: 5px;
+    }
+
+    .deal_banner .deal_prices span {
+        font-size: 14px;
+    }
 }
 
 .deal_gradient {

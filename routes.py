@@ -6,6 +6,7 @@ from flask import Blueprint, flash, render_template, request
 from cheapshark import CheapShark
 from error_handling import WishlistError
 from fetch_service import FetchService
+from prices import format_usd
 from dotenv import load_dotenv
 
 bp = Blueprint('routes', __name__)
@@ -60,4 +61,14 @@ def submit():
         flash(str(error), "Error")
         return render_template('index.html')
 
-    return render_template('index.html', game_datas=game_datas, profile=profile.result(), offers=offers.result())
+    offers = offers.result()
+    savings = {}
+    for game in game_datas:
+        cents = game.savings_cents(offers.get(game.app_id))
+        if cents is not None:
+            savings[game.app_id] = cents
+
+    total = format_usd(sum(savings.values())) if savings else None
+    card_savings = {app_id: format_usd(cents) for app_id, cents in savings.items() if cents > 0}
+    return render_template('index.html', game_datas=game_datas, profile=profile.result(),
+                           offers=offers, savings=card_savings, total_savings=total)

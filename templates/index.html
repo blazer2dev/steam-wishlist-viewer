@@ -55,6 +55,11 @@
         </form>
 
         <div class="bar">
+            {% if game_datas %}
+            <p class="savings_total">
+                {% if total_savings %}Total savings {{ total_savings }}{% else %}Savings unavailable{% endif %}
+            </p>
+            {% endif %}
             {% for data in game_datas %}
             {% set offer = offers.get(data.app_id) %}
             <a href="{{ offer.url if offer else data.url }}" target="_blank"
@@ -64,10 +69,15 @@
                         <img src="{{data.img_url}}" alt=""
                             data-fallback="https://cdn.cloudflare.steamstatic.com/steam/apps/{{data.app_id}}/header.jpg"
                             onerror="retryArtwork(this)">
-                        <span class="official_price">{% if data.steam_cents is not none %}Steam | {% endif %}{{ data.official_price }}</span>
-                        {% if offer and (offer.store_id != "1" or offer.cents != data.steam_cents) %}
-                        <span class="keyshop_price">{{ offer.store_name }} | {{ offer.price }}</span>
-                        {% endif %}
+                        <div class="deal_prices">
+                            <span class="official_price">{% if data.steam_cents is not none %}Steam | {% endif %}{{ data.official_price }}</span>
+                            {% if offer and (offer.store_id != "1" or offer.cents != data.steam_cents) %}
+                            <span class="keyshop_price">{{ offer.store_name }} | {{ offer.price }}</span>
+                            {% endif %}
+                            {% if savings.get(data.app_id) %}
+                            <span class="savings">Save {{ savings[data.app_id] }}</span>
+                            {% endif %}
+                        </div>
                         <div class="deal_gradient"></div>
                     </div>
                     <span class="deal_game_name">{{data.game_name}}</span>
