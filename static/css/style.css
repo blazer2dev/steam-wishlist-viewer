@@ -66,6 +66,7 @@ body {
     min-height: 300px;
 }
 
+.content footer a,
 .banner a {
     text-decoration: none;
     color: inherit;
