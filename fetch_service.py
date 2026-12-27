@@ -1,5 +1,9 @@
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+import json
 import re
+from threading import Lock
+from time import time
 
 import requests
 from colorama import init
@@ -9,6 +13,11 @@ from error_handling import WishlistError
 
 WISHLIST_URL = "https://api.steampowered.com/IWishlistService/GetWishlist/v1/"
 PRIVATE_WISHLIST = "Wishlist unavailable. Check the Steam ID and set Game details to Public."
+STORE_URL = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/"
+STORE_COUNTRY = "US"
+BATCH_SIZE = 50
+CACHE_SECONDS = 600
+CACHE_LIMIT = 5000
 
 
 class FetchService:
@@ -16,6 +25,8 @@ class FetchService:
     def __init__(self):
         # init colorama
         init(autoreset=True)
+        self.store_cache = OrderedDict()
+        self.cache_lock = Lock()
 
     def resolve_vanity_profile_id(self, profile_id: str, steam_api) -> str:
         if not steam_api:
@@ -46,33 +57,92 @@ class FetchService:
             raise WishlistError("Steam returned invalid wishlist items. Please try again.")
         return app_ids
 
-    def fetch_game_data(self, app_id) -> GameData | None:
-        fetch_details_url = f"https://store.steampowered.com/api/appdetails?appids={app_id}"
-
-        try:
-            data = self.fetch_json(fetch_details_url)
-            game = data[str(app_id)]["data"]
-            name = game["name"]
-        except (WishlistError, KeyError, TypeError):
-            return None
-        if not isinstance(name, str) or not name.strip():
-            return None
-
-        overview = game.get("price_overview")
-        cents = overview.get("final") if isinstance(overview, dict) else None
-        price = cents / 100 if type(cents) is int and cents >= 0 else "---" # free2play or unreleased
-
-        url = f'https://store.steampowered.com/app/{app_id}/'
-        image_url = f"https://cdn.cloudflare.steamstatic.com/steam/apps/{app_id}/header.jpg"
-        gd = GameData(name, 0, price, url, image_url)
-
-        print(gd) # console
-        return gd
-    
     def fetch_all_game_data(self, app_ids):
-        with ThreadPoolExecutor(max_workers=10) as executor:
-            results = executor.map(self.fetch_game_data, app_ids)
-            return [game for game in results if game is not None]
+        games = {}
+        missing = []
+        with self.cache_lock:
+            now = time()
+            for app_id in dict.fromkeys(app_ids):
+                key = (STORE_COUNTRY, app_id)
+                cached = self.store_cache.get(key)
+                if cached and cached[0] > now:
+                    games[app_id] = cached[1]
+                    self.store_cache.move_to_end(key)
+                else:
+                    self.store_cache.pop(key, None)
+                    missing.append(app_id)
+
+        batches = [missing[i:i + BATCH_SIZE] for i in range(0, len(missing), BATCH_SIZE)]
+        if batches:
+            with ThreadPoolExecutor(max_workers=4) as executor:
+                for batch in executor.map(self.fetch_store_batch, batches):
+                    games.update(batch)
+        return [games[app_id] for app_id in app_ids if app_id in games]
+
+    def fetch_store_batch(self, app_ids):
+        query = {
+            "ids": [{"appid": app_id} for app_id in app_ids],
+            "context": {"language": "english", "country_code": STORE_COUNTRY, "steam_realm": 1},
+            "data_request": {"include_assets": True, "include_purchase_options": True},
+        }
+        try:
+            data = self.fetch_json(STORE_URL, params={"input_json": json.dumps(query)}, timeout=(3, 8))
+            items = data["response"]["store_items"]
+        except (WishlistError, KeyError, TypeError):
+            return {}
+        if not isinstance(items, list):
+            return {}
+
+        games = {}
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            app_id = item.get("appid")
+            if type(app_id) is not int or app_id not in app_ids:
+                continue
+            name = item.get("name")
+            if not isinstance(name, str) or not name.strip():
+                continue
+            option = item.get("best_purchase_option")
+            if not isinstance(option, dict):
+                option = {}
+            price = str(option.get("final_price_in_cents"))
+            cents = int(price) if re.fullmatch(r"[0-9]{1,19}", price) else None
+            if item.get("is_free") is True:
+                cents = 0
+            game = GameData(app_id, name, cents, self.header_url(app_id, item.get("assets")))
+            games[app_id] = game
+            if cents is not None:
+                self.cache_game(game, option)
+        return games
+
+    @staticmethod
+    def header_url(app_id, assets):
+        if isinstance(assets, dict):
+            path = assets.get("asset_url_format")
+            header = assets.get("header")
+            if isinstance(path, str) and "${FILENAME}" in path and isinstance(header, str) and header:
+                base = "https://shared.cloudflare.steamstatic.com/store_item_assets/"
+                return base + path.replace("${FILENAME}", header).lstrip("/")
+        return f"https://cdn.cloudflare.steamstatic.com/steam/apps/{app_id}/header.jpg"
+
+    def cache_game(self, game, option):
+        now = time()
+        expires = now + CACHE_SECONDS
+        discounts = option.get("active_discounts")
+        if isinstance(discounts, list):
+            for discount in discounts:
+                end = discount.get("discount_end_date") if isinstance(discount, dict) else None
+                if type(end) is int and end > 0:
+                    expires = min(expires, end)
+        if expires <= now:
+            return
+        key = (STORE_COUNTRY, game.app_id)
+        with self.cache_lock:
+            self.store_cache[key] = (expires, game)
+            self.store_cache.move_to_end(key)
+            if len(self.store_cache) > CACHE_LIMIT:
+                self.store_cache.popitem(last=False)
 
     def fetch_steam_profile(self, profile_id, steam_api) -> Profile | None:
         if not steam_api:
@@ -92,9 +162,9 @@ class FetchService:
         profile.url = f"https://steamcommunity.com/profiles/{profile_id}/"
         return profile
 
-    def fetch_json(self, url, params=None):
+    def fetch_json(self, url, params=None, timeout=10):
         try:
-            url_data = requests.get(url, params=params, timeout=10)
+            url_data = requests.get(url, params=params, timeout=timeout)
             url_data.raise_for_status()
             data = url_data.json()
         except requests.Timeout:

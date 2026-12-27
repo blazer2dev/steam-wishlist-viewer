@@ -39,9 +39,10 @@ body {
     text-align: center;
 }
 
-.overlay marquee {
-    width: 0.9em;
-    vertical-align: bottom;
+.overlay progress {
+    width: 220px;
+    height: 12px;
+    accent-color: rgb(240 211 94);
 }
 
 .content {

@@ -19,7 +19,7 @@
 <body>
     <div class="overlay" style="display: none;">
         <h2>Requesting<br>
-            <marquee>.&nbsp;.&nbsp;.&nbsp;&nbsp;&nbsp;</marquee>
+            <progress aria-label="Fetching Steam wishlist"></progress>
         </h2>
     </div>
 
@@ -35,14 +35,14 @@
         </div>
         {% endif %}
 
-        <form id="submit_form" action="/submit" method='GET'>
+        <form id="submit_form" action="/submit" method='GET' onsubmit="enableOverlay()">
             <div class="banner">
                 <a href="/">
                     <h1>steam-wishlist-viewer</h1>
                 </a>
                 <p>Fetch games with an id</p>
                 <input type="text" placeholder="steam_id" name="id"></input>
-                <button type="submit" onclick="enableOverlay()">Submit</button>
+                <button type="submit">Submit</button>
 
                 {% if get_flashed_messages() %}
                 <div class="error_container">
@@ -59,7 +59,9 @@
             <a href={{data.url}} target="_blank">
                 <div class="deal_container">
                     <div class="deal_banner">
-                        <img src={{data.img_url}} onerror="this.src='../static/na.png';">
+                        <img src="{{data.img_url}}" alt=""
+                             data-fallback="https://cdn.cloudflare.steamstatic.com/steam/apps/{{data.app_id}}/header.jpg"
+                             onerror="retryArtwork(this)">
                         <span class="official_price">Price | {{data.official_price}}</span>
                         <!-- <span class="keyshop_price">Keyshop | {{data.keyshop_price}}</span> -->
                         <div class="deal_gradient"></div>

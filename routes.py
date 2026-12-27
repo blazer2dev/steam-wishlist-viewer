@@ -7,6 +7,7 @@ from fetch_service import FetchService
 from dotenv import load_dotenv
 
 bp = Blueprint('routes', __name__)
+fetch_service = FetchService()
 
 
 def parse_profile(value):
@@ -38,7 +39,6 @@ def submit():
 
     load_dotenv()
     steam_api = os.getenv("STEAM_API") or os.getenv("STEAM_KEY")
-    fetch_service = FetchService()
     try:
         # grab profile_id from GET
         profile_id, is_vanity = parse_profile(request.args.get("id", ""))
