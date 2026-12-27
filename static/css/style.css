@@ -154,8 +154,68 @@ body {
     border-radius: 20px;
 }
 
-.bar:empty {
-    display: none;
+.empty_wishlist {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: #c4c4c4;
+    font-weight: 500;
+    padding-top: 8px;
+}
+
+.placeholder_card {
+    background: #191919;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.placeholder_card::before {
+    content: "";
+    display: block;
+    aspect-ratio: 460 / 215;
+    background: linear-gradient(135deg, #242424, #161616);
+}
+
+.placeholder_card::after {
+    content: "";
+    display: block;
+    margin: 18px 16px;
+    height: 14px;
+    width: 60%;
+    border-radius: 6px;
+    background: #292929;
+}
+
+.sort_controls:not([hidden]) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    display: flex;
+    max-width: 100%;
+    padding: 4px;
+    gap: 4px;
+    background: #1a1a1a;
+    border-radius: 12px;
+}
+
+.sort_controls button {
+    min-height: 42px;
+    padding: 0 clamp(8px, 2vw, 20px);
+    border: 0;
+    border-radius: 8px;
+    color: #ddd;
+    background: transparent;
+    font-size: clamp(0.875rem, 3.8vw, 1rem);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sort_controls button:hover {
+    color: white;
+    background: #303030;
+}
+
+.sort_controls button[aria-pressed="true"] {
+    background: #f0d35e;
+    color: #151515;
 }
 
 .bar noscript {
@@ -354,6 +414,10 @@ body {
 }
 
 @media (max-width: 900px) {
+    .placeholder_card:last-child {
+        display: none;
+    }
+
     .bar {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         padding: 14px;
@@ -365,6 +429,10 @@ body {
     .bar {
         grid-template-columns: minmax(0, 1fr);
         max-width: 460px;
+    }
+
+    .placeholder_card ~ .placeholder_card {
+        display: none;
     }
 
     .wishlist_controls {

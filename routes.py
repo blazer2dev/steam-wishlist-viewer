@@ -12,6 +12,7 @@ from prices import format_usd
 from dotenv import load_dotenv
 
 bp = Blueprint('routes', __name__)
+bp.add_app_template_filter(format_usd, "usd")
 fetch_service = FetchService()
 cheapshark = CheapShark()
 lookups = ThreadPoolExecutor(max_workers=4)
@@ -43,12 +44,12 @@ def index():
 
 
 def savings_for(games, offers):
-    labels = {}
+    savings = {}
     for game in games:
         cents = game.savings_cents(offers.get(game.app_id))
         if cents is not None and cents > 0:
-            labels[game.app_id] = format_usd(cents)
-    return labels
+            savings[game.app_id] = cents
+    return savings
 
 
 def stream_results(app_ids, profile):
@@ -70,8 +71,7 @@ def stream_results(app_ids, profile):
     def deals():
         for batch in iter(updates.get, None):
             changed = [by_id[app_id] for app_id in batch if app_id in by_id]
-            labels = savings_for(changed, batch)
-            yield changed, batch, labels
+            yield changed, batch, savings_for(changed, batch)
 
     return stream_template('index.html', game_datas=cards(), offers={}, savings={},
                            profile=profile.result() if profile.done() else None,
@@ -104,5 +104,7 @@ def submit():
 
     offers = offers.result()
     card_savings = savings_for(game_datas, offers)
+    positions = {app_id: index for index, app_id in enumerate(app_ids)}
+    game_datas.sort(key=lambda game: card_savings.get(game.app_id, 0), reverse=True)
     return render_template('index.html', game_datas=game_datas, profile=profile.result(),
-                           offers=offers, savings=card_savings)
+                           offers=offers, savings=card_savings, positions=positions)

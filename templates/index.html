@@ -31,7 +31,7 @@
 
 {% macro deal_details(data, offer, savings) %}
     {% set has_deal = offer and (offer.store_id != "1" or offer.cents != data.steam_cents) %}
-    <div class="deal_details">
+    <div class="deal_details" data-savings="{{ savings or 0 }}">
         <div class="deal_prices">
             <span class="official_price">{% if data.steam_cents is not none %}Steam | {% endif %}{{ data.official_price }}</span>
             {% if has_deal %}
@@ -39,7 +39,7 @@
             {% endif %}
         </div>
         {% if savings %}
-        <span class="savings">Save {{ savings }}</span>
+        <span class="savings">Save {{ savings | usd }}</span>
         {% endif %}
         <div class="deal_actions">
             <a href="{{ data.url }}" target="_blank" rel="noopener">Steam</a>
@@ -87,9 +87,16 @@
             {% if updates %}
             <noscript><a href="{{ url_for('routes.submit', id=request.args.get('id'), full=1) }}">Show all prices</a></noscript>
             {% endif %}
+            {% if game_datas %}
+            <div class="sort_controls" role="group" aria-label="Sort games" hidden>
+                <button type="button" value="savings" aria-pressed="true">Highest savings</button>
+                <button type="button" value="wishlist" aria-pressed="false">Wishlist order</button>
+            </div>
+            <script>document.querySelector(".sort_controls").hidden = false</script>
+            {% endif %}
             {% for data in game_datas %}
             {% set offer = offers.get(data.app_id) %}
-            <article id="game-{{ data.app_id }}" class="deal_container">
+            <article id="game-{{ data.app_id }}" class="deal_container" data-position="{{ positions[data.app_id] if positions else loop.index0 }}">
                 <a class="deal_banner" href="{{ data.url }}" target="_blank" rel="noopener"
                     aria-labelledby="title-{{ data.app_id }}">
                     <img src="{{data.img_url}}" alt="" loading="{{ 'eager' if loop.index <= 9 else 'lazy' }}"
@@ -99,6 +106,11 @@
                 {{ deal_details(data, offer, savings.get(data.app_id)) }}
                 <span id="title-{{ data.app_id }}" class="deal_game_name">{{data.game_name}}</span>
             </article>
+            {% else %}
+            <p class="empty_wishlist">Your wishlist will appear here.</p>
+            {% for _ in range(3) %}
+            <div class="placeholder_card" aria-hidden="true"></div>
+            {% endfor %}
             {% endfor %}
         </div>
 
@@ -115,9 +127,12 @@
             </template>
             <script>applyDeals(document.currentScript.previousElementSibling)</script>
             {% endfor %}
-            {% if not profile %}
-                {{ profile_block(pending_profile.result()) }}
-            {% endif %}
+        {% endif %}
+        {% if game_datas %}
+            <script>enableSorting()</script>
+        {% endif %}
+        {% if updates and not profile %}
+            {{ profile_block(pending_profile.result()) }}
         {% endif %}
     </div>
 </body>
