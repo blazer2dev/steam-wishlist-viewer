@@ -12,10 +12,10 @@ class GameData:
     @property
     def official_price(self):
         if self.steam_cents is None:
-            return "---"
+            return "Coming Soon"
         if self.steam_cents == 0:
             return "Free"
-        return f"{self.steam_cents // 100}.{self.steam_cents % 100:02d}"
+        return f"${self.steam_cents // 100}.{self.steam_cents % 100:02d}"
 
     def __str__(self) -> str:
         return f'{self.game_name}  {Fore.RED}|||" {Fore.YELLOW}Keyshop: {self.keyshop_price} {Fore.GREEN}Official: {self.official_price}{Style.RESET_ALL}'

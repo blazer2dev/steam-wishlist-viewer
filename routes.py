@@ -2,12 +2,14 @@ import os
 import re
 
 from flask import Blueprint, flash, render_template, request
+from cheapshark import CheapShark
 from error_handling import WishlistError
 from fetch_service import FetchService
 from dotenv import load_dotenv
 
 bp = Blueprint('routes', __name__)
 fetch_service = FetchService()
+cheapshark = CheapShark()
 
 
 def parse_profile(value):
@@ -55,4 +57,5 @@ def submit():
         return render_template('index.html')
 
     profile = fetch_service.fetch_steam_profile(profile_id, steam_api)
-    return render_template('index.html', game_datas=game_datas, profile=profile)
+    offers = cheapshark.get_offers(game.app_id for game in game_datas)
+    return render_template('index.html', game_datas=game_datas, profile=profile, offers=offers)
