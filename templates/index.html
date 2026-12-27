@@ -19,12 +19,12 @@
 {% macro profile_block(profile) %}
     {% if profile %}
     <div class="profile">
-        <a href="{{ profile.url }}" target="_blank">
-            {% if profile.img_url %}
+        {% if profile.img_url %}
+        <a href="{{ profile.url }}" target="_blank" rel="noopener" aria-label="View {{ profile.name }} on Steam">
             <img src="{{profile.img_url}}" alt="">
-            {% endif %}
-            <span>{{profile.name}}</span>
         </a>
+        {% endif %}
+        <span>{{profile.name}}</span>
     </div>
     {% endif %}
 {% endmacro %}
