@@ -1,6 +1,2 @@
-from flask import flash, redirect, url_for
-
-def throw_span_ex(message):
-    message = message or "Invalid operation" 
-    flash(message, "Error")
-    return redirect(url_for("routes.index"))
+class WishlistError(Exception):
+    """A message safe to display in the wishlist form."""

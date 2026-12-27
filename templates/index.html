@@ -27,7 +27,9 @@
         {% if profile %}
         <div class="profile">
             <a href={{profile.url}} target="_blank">
-                <img src={{profile.img_url}}>
+                {% if profile.img_url %}
+                <img src="{{profile.img_url}}">
+                {% endif %}
                 <span>{{profile.name}}</span>
             </a>
         </div>
