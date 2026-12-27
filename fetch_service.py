@@ -48,14 +48,19 @@ class FetchService:
         if not isinstance(items, list):
             raise WishlistError(PRIVATE_WISHLIST)
 
-        app_ids = []
+        ranked = []
         for item in items:
             app_id = item.get("appid") if isinstance(item, dict) else None
             if type(app_id) is int and app_id > 0:
-                app_ids.append(app_id)
-        if items and not app_ids:
+                priority = item.get("priority")
+                rank = priority if type(priority) is int else float("inf")
+                ranked.append((rank, app_id))
+        if items and not ranked:
             raise WishlistError("Steam returned invalid wishlist items. Please try again.")
-        return app_ids
+
+        # Stable sorting keeps Steam's response order for ties and unranked games.
+        ranked.sort(key=lambda entry: entry[0])
+        return list(dict.fromkeys(app_id for _, app_id in ranked))
 
     def fetch_all_game_data(self, app_ids):
         games = {}
